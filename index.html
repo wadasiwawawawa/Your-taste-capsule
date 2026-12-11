@@ -85,7 +85,7 @@
   /* ========== 4. 年度封面（儲思盆）：有圖就顯示圖，沒圖就顯示動畫替代 ========== */
   .basin-wrap { display: flex; justify-content: center; margin: 28px 0 8px; }
   .basin-img {
-    width: min(100%, 560px); aspect-ratio: 16 / 9; object-fit: cover;
+    width: min(100%, 820px); aspect-ratio: 16 / 9; object-fit: cover;
     border-radius: 20px; border: 1px solid var(--card-border);
     box-shadow: 0 0 60px rgba(150, 170, 255, 0.25);
   }
@@ -469,15 +469,27 @@
   }
 
   // ========== E. 畫出年度封面（儲思盆）：有圖就顯示，沒圖就顯示動畫替代 ==========
+  var basinFound = {};   // 記住每一年找到的封面檔名，之後切換就不用再試一次
   function buildBasin(y) {
     var wrap = $('basinWrap');
     wrap.textContent = '';
-    var img = new Image();
-    img.className = 'basin-img';
-    img.alt = y.year + ' 年度封面';
-    img.src = y.image || ('images/' + y.year + '.png');   // 預設找 images/年份.png
-    img.onload = function () { wrap.textContent = ''; wrap.appendChild(img); };
-    wrap.appendChild(el('div', 'basin-fallback'));
+    wrap.appendChild(el('div', 'basin-fallback'));   // 先放動畫替代，找到圖才換掉
+    // 要找哪些檔案：data.js 有指定 "image" 就用它；否則依序找 images/年份.png、.jpg、.jpeg、.webp
+    var cands = basinFound[y.year] ? [basinFound[y.year]]
+      : y.image ? [y.image]
+      : ['png', 'jpg', 'jpeg', 'webp'].map(function (e) { return 'images/' + y.year + '.' + e; });
+    (function tryNext(i) {
+      if (i >= cands.length) return;                  // 都沒有就維持動畫替代
+      var img = new Image();
+      img.className = 'basin-img';
+      img.alt = y.year + ' 年度封面';
+      img.onload = function () {
+        basinFound[y.year] = cands[i];
+        if (years[idx] === y) { wrap.textContent = ''; wrap.appendChild(img); }   // 只在還停留在這一年時才換上去
+      };
+      img.onerror = function () { tryNext(i + 1); };  // 這個檔名沒有，換下一個副檔名
+      img.src = cands[i];
+    })(0);
   }
 
   // ========== F. 做出一張卡片（書／電影／音樂／活動／Highlight 共用） ==========
