@@ -84,13 +84,28 @@
 
   /* ========== 4. 年度封面（儲思盆）：有圖就顯示圖，沒圖就顯示動畫替代 ========== */
   .basin-wrap { display: flex; justify-content: center; margin: 28px 0 8px; }
+  /* 找到封面圖之後：圖片裁成圓形放進儲思盆，旋轉的光暈疊在圖上 */
   .basin-img {
-    width: min(100%, 820px); aspect-ratio: 16 / 9; object-fit: cover;
-    border-radius: 20px; border: 1px solid var(--card-border);
-    box-shadow: 0 0 60px rgba(150, 170, 255, 0.25);
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; border-radius: 50%; z-index: 1;
   }
+  .basin-fallback.has-cover { width: min(78vw, 340px); height: min(78vw, 340px); cursor: zoom-in; }
+  .basin-fallback.has-cover::before { z-index: 2; opacity: 0.4; mix-blend-mode: screen; }
+  .basin-fallback.has-cover::after {   /* 邊緣的內陰影，讓圖看起來像沉在盆裡 */
+    content: ""; position: absolute; inset: 0; border-radius: 50%; z-index: 3; pointer-events: none;
+    box-shadow: inset 0 0 36px rgba(10, 15, 38, 0.55);
+  }
+  .basin-fallback:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  /* 點圓盤後放大看完整封面 */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: rgba(5, 8, 22, 0.92); cursor: zoom-out; padding: 16px;
+  }
+  .lightbox[hidden] { display: none; }
+  .lightbox img { max-width: 94vw; max-height: 90vh; border-radius: 12px; box-shadow: 0 0 80px rgba(150, 170, 255, 0.35); }
   .basin-fallback {
     position: relative; width: 220px; height: 220px; border-radius: 50%;
+    transition: width 0.5s, height 0.5s;
     border: 6px solid #8e9bc9;
     background: radial-gradient(circle at 50% 40%, #e8eeff 0%, #8fa4ee 35%, #2a3573 80%);
     box-shadow: 0 0 60px rgba(160, 180, 255, 0.5), inset 0 0 40px rgba(255, 255, 255, 0.35);
@@ -194,7 +209,7 @@
   </section>
 
   <div class="basin-wrap" id="basinWrap"></div>
-  <p class="basin-hint">年份由左到右越來越早：左滑看更早的年份、右滑看較新的年份；也可以按方向鍵或點兩側箭頭</p>
+  <p class="basin-hint">年份由左到右越來越早：左滑看更早的年份、右滑看較新的年份；也可以按方向鍵或點兩側箭頭；點一下儲思盆可看完整封面</p>
   <div class="status" id="status">
     <span id="statusText"></span>
     <button type="button" id="refreshBtn">↻ 立即更新</button>
@@ -209,6 +224,8 @@
   書籍、音樂與影視封面由公開資料庫自動比對（Google Books／Apple iTunes／TMDB），可能與實際不符<br>
   <span id="tmdbCredit" hidden>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
 </footer>
+
+<div class="lightbox" id="lightbox" hidden><img alt=""></div>
 
 <!-- 載入順序：設定（config.js）→ AI 整理的年度資料（data.js）→ 下面的主程式 -->
 <script src="config.js"></script>
@@ -473,7 +490,8 @@
   function buildBasin(y) {
     var wrap = $('basinWrap');
     wrap.textContent = '';
-    wrap.appendChild(el('div', 'basin-fallback'));   // 先放動畫替代，找到圖才換掉
+    var circle = el('div', 'basin-fallback');   // 發光旋轉的儲思盆；找到封面圖後，圖會被裁成圓形放進盆裡
+    wrap.appendChild(circle);
     // 要找哪些檔案：data.js 有指定 "image" 就用它；
     // 否則依序找「images 資料夾」和「與 index.html 同一層」的 年份.jpg／.png／.jpeg／.webp
     var guess = [];
@@ -488,7 +506,18 @@
       img.alt = y.year + ' 年度封面';
       img.onload = function () {
         basinFound[y.year] = cands[i];
-        if (years[idx] === y) { wrap.textContent = ''; wrap.appendChild(img); }   // 只在還停留在這一年時才換上去
+        if (years[idx] === y && wrap.contains(circle)) {   // 只在還停留在這一年時才放進去
+          circle.classList.add('has-cover');
+          circle.appendChild(img);
+          circle.setAttribute('role', 'button');
+          circle.tabIndex = 0;
+          circle.setAttribute('aria-label', y.year + ' 年度封面，點一下看完整圖片');
+          var open = function () { openLightbox(img.src, img.alt); };
+          circle.addEventListener('click', open);
+          circle.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+          });
+        }
       };
       img.onerror = function () { tryNext(i + 1); };  // 這個檔名沒有，換下一個副檔名
       img.src = cands[i];
@@ -615,7 +644,17 @@
   $('prev').addEventListener('click', function () { go(1); });    // 左箭頭：較新的一年
   $('next').addEventListener('click', function () { go(-1); });   // 右箭頭：較早的一年
   $('refreshBtn').addEventListener('click', function () { refresh(); });
+  // 點封面圓盤：放大看完整的封面圖（再點一下或按 Esc 關閉）
+  function openLightbox(src, alt) {
+    var lb = $('lightbox');
+    lb.querySelector('img').src = src;
+    lb.querySelector('img').alt = alt || '';
+    lb.hidden = false;
+  }
+  function closeLightbox() { $('lightbox').hidden = true; }
+  $('lightbox').addEventListener('click', closeLightbox);
   document.addEventListener('keydown', function (e) {
+    if (!$('lightbox').hidden) { if (e.key === 'Escape') closeLightbox(); return; }   // 放大時不切換年份
     if (e.key === 'ArrowLeft') go(1);     // ← 較新
     if (e.key === 'ArrowRight') go(-1);   // → 較早
   });
