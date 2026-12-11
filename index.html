@@ -474,10 +474,13 @@
     var wrap = $('basinWrap');
     wrap.textContent = '';
     wrap.appendChild(el('div', 'basin-fallback'));   // 先放動畫替代，找到圖才換掉
-    // 要找哪些檔案：data.js 有指定 "image" 就用它；否則依序找 images/年份.png、.jpg、.jpeg、.webp
-    var cands = basinFound[y.year] ? [basinFound[y.year]]
-      : y.image ? [y.image]
-      : ['png', 'jpg', 'jpeg', 'webp'].map(function (e) { return 'images/' + y.year + '.' + e; });
+    // 要找哪些檔案：data.js 有指定 "image" 就用它；
+    // 否則依序找「images 資料夾」和「與 index.html 同一層」的 年份.jpg／.png／.jpeg／.webp
+    var guess = [];
+    ['images/', ''].forEach(function (dir) {
+      ['jpg', 'png', 'jpeg', 'webp'].forEach(function (ext) { guess.push(dir + y.year + '.' + ext); });
+    });
+    var cands = basinFound[y.year] ? [basinFound[y.year]] : (y.image ? [y.image] : guess);
     (function tryNext(i) {
       if (i >= cands.length) return;                  // 都沒有就維持動畫替代
       var img = new Image();
