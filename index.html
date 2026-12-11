@@ -292,6 +292,23 @@
     return rows;
   }
 
+  // B-1b. 把「封面欄」裡填的東西，轉成瀏覽器能顯示的圖片網址；看不懂的內容回傳空字串（就維持圖示）
+  function toImageUrl(v) {
+    v = String(v == null ? '' : v).trim();
+    if (!v) return '';
+    var m = v.match(/https?:\/\/[^\s,]+/);               // 有好幾個連結時（例如多張照片），只取第一個
+    var u = m ? m[0] : v.split(/[,\s]/)[0];
+    var yt = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
+    if (yt) return 'https://img.youtube.com/vi/' + yt[1] + '/mqdefault.jpg';       // YouTube 影片 → 影片縮圖
+    if (/drive\.google\.com/.test(u)) {                                              // Google 雲端硬碟照片 → 縮圖
+      var d = u.match(/\/d\/([\w-]+)/) || u.match(/[?&]id=([\w-]+)/);
+      return d ? 'https://drive.google.com/thumbnail?id=' + d[1] + '&sz=w800' : '';
+    }
+    if (/^https?:\/\//.test(u)) return u;                                            // 一般圖片網址
+    if (/\.(jpe?g|png|webp|gif)$/i.test(u)) return u;                                // 上傳到 GitHub 的圖片檔名
+    return '';
+  }
+
   // B-2. 表單「類別」欄是複選的（例如「電影；影集」），這裡決定它屬於哪個區塊
   function categoryKeys(cat) {
     var k = [];
@@ -312,7 +329,10 @@
       return fallback;
     }
     var cYear = col(['年度', '年份'], 1), cCat = col(['類別', '分類'], 2), cName = col(['名稱'], 3),
-        cReason = col(['原因'], 4), cRate = col(['程度', '星等', '評分'], 5), cCover = col(['封面', '封面網址', '封面圖'], -1);
+        cReason = col(['原因'], 4), cRate = col(['程度', '星等', '評分'], 5);
+    // 封面欄：只要欄位標題含「封面／圖片／照片／連結／網址」就算，可以有好幾欄，取第一個有填的
+    var coverCols = [];
+    head.forEach(function (h, i) { if (/封面|圖片|照片|連結|網址/.test(h)) coverCols.push(i); });
     var byYear = {};
     rows.slice(1).forEach(function (r, n) {
       var name = String(r[cName] || '').trim();
@@ -320,7 +340,10 @@
       var keys = categoryKeys(String(r[cCat] || ''));
       if (!name || !y || !keys.length) return;          // 空白列、認不得的類別就略過
       var item = { name: name, reason: String(r[cReason] || '').trim(), rating: Number(r[cRate]) || 0, _n: n };
-      if (cCover >= 0 && r[cCover] && String(r[cCover]).trim()) item.cover = String(r[cCover]).trim();
+      for (var ci = 0; ci < coverCols.length; ci++) {
+        var cv = toImageUrl(r[coverCols[ci]]);
+        if (cv) { item.cover = cv; break; }
+      }
       var y0 = byYear[y] || (byYear[y] = { year: y, sections: { books: [], movies: [], music: [], events: [], highlights: [] } });
       keys.forEach(function (k) { y0.sections[k].push(item); });
     });
@@ -462,8 +485,8 @@
   // 決定一個項目的封面網址：手動指定 > 試算表「封面」欄 > 自動搜尋
   function resolveCover(item, sec) {
     var ov = CFG.coverOverrides || {};
-    if (Object.prototype.hasOwnProperty.call(ov, item.name)) return Promise.resolve(ov[item.name] || null);
-    if (item.cover) return Promise.resolve(item.cover);
+    if (Object.prototype.hasOwnProperty.call(ov, item.name)) return Promise.resolve(toImageUrl(ov[item.name]) || null);
+    if (item.cover) return Promise.resolve(toImageUrl(item.cover) || null);
     var finder = FINDERS[sec.key];
     if (CFG.autoCovers === false || !finder) return Promise.resolve(null);
     var key = sec.key + '|' + item.name;
