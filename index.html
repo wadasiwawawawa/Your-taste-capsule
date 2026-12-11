@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>年度品味膠囊</title>
+<style>
+  /* ========== 1. 顏色與基本設定（想改配色，改這裡就好） ========== */
+  :root {
+    --bg: #0a0f26;
+    --bg2: #141a3d;
+    --text: #e9edff;
+    --muted: #9aa5d6;
+    --silver: #d6defc;
+    --accent: #ffd58a;
+    --card: rgba(255, 255, 255, 0.06);
+    --card-border: rgba(190, 205, 255, 0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; background: var(--bg); }  /* 整頁先鋪一層深色底，捲到哪都不會變白 */
+  body {
+    min-height: 100vh;
+    color: var(--text);
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    background: transparent;
+    overflow-x: hidden;
+  }
+  /* 固定在畫面上的漸層光暈圖層（取代 background-attachment: fixed，手機瀏覽器比較穩） */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: radial-gradient(1200px 700px at 50% -10%, var(--bg2), var(--bg) 70%);
+  }
+  /* 背景緩緩飄動的霧氣，像儲思盆冒出的銀色煙霧 */
+  .mist {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(500px 300px at 20% 30%, rgba(160, 180, 255, 0.10), transparent 70%),
+      radial-gradient(600px 350px at 80% 60%, rgba(200, 215, 255, 0.08), transparent 70%);
+    animation: drift 18s ease-in-out infinite alternate;
+  }
+  @keyframes drift { to { transform: translate3d(40px, -20px, 0) scale(1.08); } }
+
+  /* ========== 2. 頂端列：品牌名稱＋年份小圓點 ========== */
+  .topbar {
+    position: relative; z-index: 2;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 18px 24px;
+  }
+  .brand { letter-spacing: 0.3em; font-size: 14px; color: var(--muted); }
+  #dots { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .dot {
+    border: 1px solid var(--card-border); background: transparent; color: var(--muted);
+    border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .dot:hover { color: var(--text); }
+  .dot.active { background: var(--silver); color: var(--bg); border-color: var(--silver); }
+
+  main { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 20px 60px; }
+
+  /* ========== 3. 年度大標題區 ========== */
+  .hero { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0 8px; }
+  .hero-center { text-align: center; flex: 1; min-width: 0; }
+  .year {
+    font-family: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif;
+    font-size: clamp(72px, 18vw, 170px);
+    line-height: 1; font-weight: 700; letter-spacing: 0.04em;
+    background: linear-gradient(180deg, #ffffff 10%, #aebcf5 90%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 24px rgba(160, 180, 255, 0.45));
+  }
+  h1 {
+    margin-top: 10px; font-weight: 600; font-size: clamp(20px, 4vw, 30px);
+    color: var(--accent); letter-spacing: 0.08em;
+  }
+  #summary { margin: 12px auto 0; max-width: 640px; color: var(--muted); line-height: 1.8; font-size: 15px; }
+  .arrow {
+    flex: none; width: 48px; height: 48px; border-radius: 50%;
+    border: 1px solid var(--card-border); background: var(--card); color: var(--silver);
+    font-size: 28px; line-height: 1; cursor: pointer; transition: all 0.2s;
+  }
+  .arrow:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); transform: scale(1.08); }
+  .arrow:disabled { opacity: 0.25; cursor: default; }
+
+  /* ========== 4. 年度封面（儲思盆）：有圖就顯示圖，沒圖就顯示動畫替代 ========== */
+  .basin-wrap { display: flex; justify-content: center; margin: 28px 0 8px; }
+  .basin-img {
+    width: min(100%, 560px); aspect-ratio: 16 / 9; object-fit: cover;
+    border-radius: 20px; border: 1px solid var(--card-border);
+    box-shadow: 0 0 60px rgba(150, 170, 255, 0.25);
+  }
+  .basin-fallback {
+    position: relative; width: 220px; height: 220px; border-radius: 50%;
+    border: 6px solid #8e9bc9;
+    background: radial-gradient(circle at 50% 40%, #e8eeff 0%, #8fa4ee 35%, #2a3573 80%);
+    box-shadow: 0 0 60px rgba(160, 180, 255, 0.5), inset 0 0 40px rgba(255, 255, 255, 0.35);
+    overflow: hidden;
+  }
+  .basin-fallback::before {
+    content: ""; position: absolute; inset: -30%;
+    background: conic-gradient(from 0deg, transparent, rgba(255, 255, 255, 0.55), transparent 40%, rgba(255, 255, 255, 0.3), transparent 80%);
+    animation: spin 9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .basin-hint { text-align: center; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+
+  /* 資料來源與「立即更新」 */
+  .status { text-align: center; font-size: 12px; color: var(--muted); display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .status.err #statusText { color: #ffb4a8; }
+  .status button {
+    border: 1px solid var(--card-border); background: var(--card); color: var(--silver);
+    border-radius: 999px; padding: 3px 12px; font-size: 12px; cursor: pointer;
+  }
+  .status button:hover { background: rgba(255, 255, 255, 0.14); }
+  .status button:disabled { opacity: 0.5; cursor: default; }
+
+  /* ========== 5. 五個區塊與卡片 ========== */
+  .section { margin-top: 40px; }
+  .section h2 {
+    display: flex; align-items: baseline; gap: 10px;
+    font-size: 20px; font-weight: 600; letter-spacing: 0.1em;
+    padding-bottom: 10px; border-bottom: 1px solid var(--card-border);
+  }
+  .section h2 .count { font-size: 13px; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+  .grid {
+    display: grid; gap: 16px; margin-top: 18px;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    align-items: start;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--card-border); border-radius: 14px;
+    overflow: hidden; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+    text-align: left; color: inherit; font: inherit; width: 100%;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .cover {
+    width: 100%; display: flex; align-items: center; justify-content: center;
+    font-size: 44px; background: linear-gradient(135deg, #27316b, #3b2f6e);
+    overflow: hidden;
+  }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card-body { padding: 12px 14px 14px; }
+  .name { font-weight: 600; font-size: 15px; line-height: 1.5; word-break: break-word; }
+  .stars { color: var(--accent); font-size: 13px; letter-spacing: 2px; margin-top: 4px; }
+  .reason {
+    display: none; margin-top: 10px; padding-top: 10px;
+    border-top: 1px dashed var(--card-border);
+    color: var(--muted); font-size: 13.5px; line-height: 1.8; word-break: break-word;
+    white-space: pre-line;   /* 表單裡打的換行，在畫面上也會換行 */
+  }
+  .card.open .reason { display: block; }
+  .tap { margin-top: 6px; font-size: 11px; color: var(--muted); opacity: 0.7; }
+  .card.open .tap { display: none; }
+  .empty {
+    margin-top: 18px; padding: 22px; text-align: center; color: var(--muted);
+    border: 1px dashed var(--card-border); border-radius: 14px; font-size: 14px;
+  }
+
+  footer { position: relative; z-index: 1; text-align: center; color: var(--muted); font-size: 12px; padding: 24px 20px 40px; line-height: 1.9; }
+
+  /* ========== 6. 切換年份時的滑動動畫 ========== */
+  .from-right { animation: inRight 0.45s ease both; }
+  .from-left  { animation: inLeft 0.45s ease both; }
+  @keyframes inRight { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: none; } }
+  @keyframes inLeft  { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .mist, .basin-fallback::before, .from-right, .from-left { animation: none; }
+  }
+  @media (max-width: 560px) {
+    .arrow { width: 40px; height: 40px; font-size: 24px; }
+    .topbar { padding: 14px 16px; }
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="mist"></div>
+
+<header class="topbar">
+  <div class="brand">年度品味膠囊</div>
+  <nav id="dots" aria-label="選擇年份"></nav>
+</header>
+
+<main id="stage">
+  <section class="hero">
+    <button class="arrow" id="prev" aria-label="較新的一年">‹</button>
+    <div class="hero-center">
+      <div class="year" id="year"></div>
+      <h1 id="title"></h1>
+      <p id="summary"></p>
+    </div>
+    <button class="arrow" id="next" aria-label="較早的一年">›</button>
+  </section>
+
+  <div class="basin-wrap" id="basinWrap"></div>
+  <p class="basin-hint">年份由左到右越來越早：左滑看更早的年份、右滑看較新的年份；也可以按方向鍵或點兩側箭頭</p>
+  <div class="status" id="status">
+    <span id="statusText"></span>
+    <button type="button" id="refreshBtn">↻ 立即更新</button>
+  </div>
+
+  <div id="sections"></div>
+</main>
+
+<footer>
+  資料由 Google 表單全年收集並即時同步到這個頁面<br>
+  年度標題、總結與封面圖提示詞由生成式 AI 於年末根據資料產生<br>
+  書籍、音樂與影視封面由公開資料庫自動比對（Google Books／Apple iTunes／TMDB），可能與實際不符<br>
+  <span id="tmdbCredit" hidden>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+</footer>
+
+<!-- 載入順序：設定（config.js）→ AI 整理的年度資料（data.js）→ 下面的主程式 -->
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+  // ========== A. 讀取設定與資料 ==========
+  var CFG = (typeof CAPSULE_CONFIG !== 'undefined') ? CAPSULE_CONFIG : {};
+  // data.js 是 AI 整理的年度資料（標題、總結、封面圖提示詞）；試算表連不上時也靠它顯示
+  var STATIC = (typeof CAPSULE_DATA !== 'undefined' && CAPSULE_DATA.years) ? CAPSULE_DATA.years : [];
+  var SHEET_ON = !!(CFG.sheetId || CFG.csvUrl);
+
+  // 五個區塊的設定：對應 JSON 裡的 key、顯示名稱、圖示、封面比例
+  var SECTIONS = [
+    { key: 'books',      label: '書籍',       icon: '📖', ratio: '2 / 3' },
+    { key: 'movies',     label: '電影／影集', icon: '🎬', ratio: '2 / 3' },
+    { key: 'music',      label: '音樂',       icon: '🎵', ratio: '1 / 1' },
+    { key: 'events',     label: '活動',       icon: '🎫', ratio: '4 / 3' },
+    { key: 'highlights', label: 'Highlight',  icon: '✨', ratio: '4 / 3' }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('stage');
+  var years = [];          // 目前畫面使用的資料（依年份由舊到新）
+  var idx = 0;             // 目前顯示第幾年
+  var lastSig = '';        // 上一次資料的「指紋」，沒變就不重畫
+  var source = 'static';   // 目前資料來源：static = data.js，sheet = Google 試算表
+  var lastOk = '';         // 最後一次成功同步的時間
+
+  // 小工具：建立一個元素。用 textContent 放文字，比較安全
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  // 小工具：請求超過幾毫秒就當作失敗
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('連線逾時')); }, ms);
+      promise.then(function (v) { clearTimeout(t); resolve(v); },
+                   function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+  function sortYears(list) { return list.slice().sort(function (a, b) { return a.year - b.year; }); }
+
+  // ========== B. 讀 Google 試算表（即時同步的核心） ==========
+  // B-1. 把 CSV 文字拆成「一列一列、一格一格」。要處理引號、逗號、換行
+  function parseCSV(text) {
+    var rows = [], row = [], cell = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else { q = false; } }
+        else { cell += c; }
+      } else if (c === '"') { q = true; }
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); cell = ''; rows.push(row); row = [];
+      } else { cell += c; }
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  // B-2. 表單「類別」欄是複選的（例如「電影；影集」），這裡決定它屬於哪個區塊
+  function categoryKeys(cat) {
+    var k = [];
+    if (/書/.test(cat)) k.push('books');
+    if (/電影|影集/.test(cat)) k.push('movies');
+    if (/音樂/.test(cat)) k.push('music');
+    if (/活動/.test(cat)) k.push('events');
+    if (/highlight/i.test(cat)) k.push('highlights');
+    return k;
+  }
+
+  // B-3. 把表格每一列分到「年份 → 區塊」，同區塊內依星等高到低排序
+  function sheetToYears(rows) {
+    var head = (rows[0] || []).map(function (h) { return String(h).trim(); });
+    if (head.indexOf('名稱') < 0) throw new Error('讀到的內容不是試算表資料，請確認共用權限');
+    function col(names, fallback) {
+      for (var i = 0; i < names.length; i++) { var p = head.indexOf(names[i]); if (p >= 0) return p; }
+      return fallback;
+    }
+    var cYear = col(['年度', '年份'], 1), cCat = col(['類別', '分類'], 2), cName = col(['名稱'], 3),
+        cReason = col(['原因'], 4), cRate = col(['程度', '星等', '評分'], 5), cCover = col(['封面', '封面網址', '封面圖'], -1);
+    var byYear = {};
+    rows.slice(1).forEach(function (r, n) {
+      var name = String(r[cName] || '').trim();
+      var y = parseInt(r[cYear], 10);
+      var keys = categoryKeys(String(r[cCat] || ''));
+      if (!name || !y || !keys.length) return;          // 空白列、認不得的類別就略過
+      var item = { name: name, reason: String(r[cReason] || '').trim(), rating: Number(r[cRate]) || 0, _n: n };
+      if (cCover >= 0 && r[cCover] && String(r[cCover]).trim()) item.cover = String(r[cCover]).trim();
+      var y0 = byYear[y] || (byYear[y] = { year: y, sections: { books: [], movies: [], music: [], events: [], highlights: [] } });
+      keys.forEach(function (k) { y0.sections[k].push(item); });
+    });
+    return Object.keys(byYear).map(function (y) {
+      var s = byYear[y].sections;
+      Object.keys(s).forEach(function (k) {
+        s[k].sort(function (a, b) { return (b.rating - a.rating) || (a._n - b._n); });
+      });
+      return byYear[y];
+    });
+  }
+
+  // B-4. 試算表裡的「項目」＋ data.js 裡 AI 寫的「標題、總結、封面」合併
+  function mergeYears(sheetYears) {
+    var meta = {};
+    STATIC.forEach(function (y) { meta[y.year] = y; });
+    var out = sheetYears.map(function (sy) {
+      var m = meta[sy.year] || {};
+      return {
+        year: sy.year,
+        title: m.title || (sy.year + ' 進行中'),
+        summary: m.summary || '這一年的故事還在累積中，等到年末再交給 AI 替它寫下總結。',
+        image: m.image, image_prompt: m.image_prompt,
+        sections: sy.sections
+      };
+    });
+    STATIC.forEach(function (y) {   // 試算表沒有、但 data.js 有的年份也保留
+      if (!out.some(function (o) { return o.year === y.year; })) out.push(y);
+    });
+    return sortYears(out);
+  }
+
+  // B-5. 真正去抓試算表。優先用「發布到網路」的 csvUrl，沒有就用共用連結的 gviz 網址
+  function fetchSheet() {
+    var url = CFG.csvUrl
+      ? CFG.csvUrl + (CFG.csvUrl.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now()
+      : 'https://docs.google.com/spreadsheets/d/' + CFG.sheetId + '/gviz/tq?tqx=out:csv&headers=1&sheet=' +
+        encodeURIComponent(CFG.sheetName || '') + '&_=' + Date.now();
+    return withTimeout(fetch(url, { cache: 'no-store' }), 8000)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (t) { return sheetToYears(parseCSV(t.replace(/^﻿/, ''))); });
+  }
+
+  // ========== C. 更新狀態列 ==========
+  function setStatus(kind, msg) {
+    var box = $('status');
+    box.classList.toggle('err', kind === 'error');
+    $('refreshBtn').hidden = !SHEET_ON;
+    $('refreshBtn').disabled = (kind === 'loading');
+    var text = '';
+    if (kind === 'static') text = '資料來源：data.js（尚未連線 Google 試算表）';
+    else if (kind === 'loading') text = '更新中…';
+    else if (kind === 'ok') text = '資料來源：Google 試算表（即時）· 最後更新 ' + lastOk;
+    else if (kind === 'error') text = '無法連線 Google 試算表（' + msg + '），目前顯示' + (source === 'sheet' ? '上次載入的資料' : ' data.js 的資料');
+    $('statusText').textContent = text;
+  }
+  function nowText() {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  // ========== D. 抓取書影音封面（自動搜尋，找不到就顯示圖示） ==========
+  var CACHE_KEY = 'capsule-covers-v1';
+  var cache = {};
+  try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch (e) { cache = {}; }
+  function saveCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) {} }
+  var pending = {};   // 同一個名稱同時只查一次
+
+  // 比對規則：搜尋結果的名稱「必須完整包含」我填的名稱才算數。
+  // 寧可沒有封面，也不要放錯的封面
+  function norm(s) {
+    return String(s || '').toLowerCase().replace(/[\s　\-_:：｜|!！?？·・,，.。'"“”‘’()（）\[\]【】《》「」]/g, '');
+  }
+  function contains(hay, needle) {
+    var n = norm(needle);
+    return n.length > 0 && norm(hay).indexOf(n) > -1;
+  }
+  function jget(url) {
+    return withTimeout(fetch(url), 7000).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  // Apple 的圖網址結尾是 100x100bb.jpg，改成大一點的尺寸
+  function bigger(u, size) { return u.replace(/\d+x\d+bb\.(jpg|png)$/, size + '.$1'); }
+
+  function findBook(name) {   // Google Books
+    return jget('https://www.googleapis.com/books/v1/volumes?maxResults=8&printType=books&q=' + encodeURIComponent('intitle:' + name))
+      .then(function (d) {
+        var hit = (d.items || []).filter(function (x) {
+          var v = x.volumeInfo || {};
+          return v.imageLinks && contains((v.title || '') + (v.subtitle || ''), name);
+        })[0];
+        if (!hit) return null;
+        var l = hit.volumeInfo.imageLinks;
+        return (l.thumbnail || l.smallThumbnail).replace(/^http:/, 'https:').replace('&edge=curl', '');
+      });
+  }
+  function findMusic(name) {  // Apple iTunes：先找專輯（含歌手名），找不到再找單曲
+    var base = 'https://itunes.apple.com/search?country=TW&limit=8&term=' + encodeURIComponent(name);
+    return jget(base + '&media=music&entity=album').then(function (d) {
+      var hit = (d.results || []).filter(function (x) {
+        return x.artworkUrl100 && (contains(x.artistName, name) || contains(x.collectionName, name));
+      })[0];
+      if (hit) return bigger(hit.artworkUrl100, '400x400bb');
+      return jget(base + '&media=music&entity=song').then(function (d2) {
+        var h2 = (d2.results || []).filter(function (x) {
+          return x.artworkUrl100 && (contains(x.trackName, name) || contains(x.artistName, name));
+        })[0];
+        return h2 ? bigger(h2.artworkUrl100, '400x400bb') : null;
+      });
+    });
+  }
+  function findMovie(name) {  // 有填 TMDB key 就用 TMDB（影集也找得到），否則用 Apple iTunes
+    if (CFG.tmdbApiKey) {
+      return jget('https://api.themoviedb.org/3/search/multi?language=zh-TW&include_adult=false&query=' +
+                  encodeURIComponent(name) + '&api_key=' + encodeURIComponent(CFG.tmdbApiKey))
+        .then(function (d) {
+          var hit = (d.results || []).filter(function (x) {
+            return x.poster_path && (x.media_type === 'movie' || x.media_type === 'tv') &&
+              [x.title, x.name, x.original_title, x.original_name].some(function (t) { return contains(t, name); });
+          })[0];
+          if (!hit) return null;
+          $('tmdbCredit').hidden = false;
+          return 'https://image.tmdb.org/t/p/w342' + hit.poster_path;
+        });
+    }
+    var base = 'https://itunes.apple.com/search?country=TW&limit=8&term=' + encodeURIComponent(name);
+    return jget(base + '&media=movie&entity=movie').then(function (d) {
+      var hit = (d.results || []).filter(function (x) { return x.artworkUrl100 && contains(x.trackName, name); })[0];
+      if (hit) return bigger(hit.artworkUrl100, '400x600bb');
+      return jget(base + '&media=tvShow&entity=tvSeason').then(function (d2) {
+        var h2 = (d2.results || []).filter(function (x) {
+          return x.artworkUrl100 && (contains(x.collectionName, name) || contains(x.artistName, name));
+        })[0];
+        return h2 ? bigger(h2.artworkUrl100, '400x600bb') : null;
+      });
+    });
+  }
+  var FINDERS = { books: findBook, movies: findMovie, music: findMusic };
+
+  // 決定一個項目的封面網址：手動指定 > 試算表「封面」欄 > 自動搜尋
+  function resolveCover(item, sec) {
+    var ov = CFG.coverOverrides || {};
+    if (Object.prototype.hasOwnProperty.call(ov, item.name)) return Promise.resolve(ov[item.name] || null);
+    if (item.cover) return Promise.resolve(item.cover);
+    var finder = FINDERS[sec.key];
+    if (CFG.autoCovers === false || !finder) return Promise.resolve(null);
+    var key = sec.key + '|' + item.name;
+    var c = cache[key];
+    if (c && (c.u || Date.now() - c.t < 864e5)) return Promise.resolve(c.u);  // 找到的永遠記住；沒找到的一天內不重查
+    if (pending[key]) return pending[key];
+    pending[key] = finder(item.name).then(
+      function (u) { delete pending[key]; cache[key] = { u: u || null, t: Date.now() }; saveCache(); return u || null; },
+      function () { delete pending[key]; return null; }   // 網路出錯這次不記錄，下次再試
+    );
+    return pending[key];
+  }
+
+  function showCover(cover, url, name) {
+    var im = new Image();
+    im.alt = name;
+    im.referrerPolicy = 'no-referrer';
+    im.onload = function () { cover.textContent = ''; cover.appendChild(im); };
+    im.src = url;   // 載入失敗就維持圖示，不會出現破圖
+  }
+
+  // ========== E. 畫出年度封面（儲思盆）：有圖就顯示，沒圖就顯示動畫替代 ==========
+  function buildBasin(y) {
+    var wrap = $('basinWrap');
+    wrap.textContent = '';
+    var img = new Image();
+    img.className = 'basin-img';
+    img.alt = y.year + ' 年度封面';
+    img.src = y.image || ('images/' + y.year + '.png');   // 預設找 images/年份.png
+    img.onload = function () { wrap.textContent = ''; wrap.appendChild(img); };
+    wrap.appendChild(el('div', 'basin-fallback'));
+  }
+
+  // ========== F. 做出一張卡片（書／電影／音樂／活動／Highlight 共用） ==========
+  function buildCard(item, sec) {
+    var card = el('button', 'card');
+    card.type = 'button';
+    card.setAttribute('aria-expanded', 'false');
+
+    var cover = el('div', 'cover', sec.icon);        // 先放圖示，封面找到後再換上去
+    cover.style.aspectRatio = sec.ratio;
+    card.appendChild(cover);
+    resolveCover(item, sec).then(function (u) { if (u) showCover(cover, u, item.name); });
+
+    var body = el('div', 'card-body');
+    body.appendChild(el('div', 'name', item.name));
+    var r = Math.max(0, Math.min(5, Number(item.rating) || 0));
+    body.appendChild(el('div', 'stars', '★'.repeat(r) + '☆'.repeat(5 - r)));
+    body.appendChild(el('div', 'tap', '點一下看原因'));
+    body.appendChild(el('div', 'reason', item.reason || '（沒有寫原因）'));
+    card.appendChild(body);
+
+    card.addEventListener('click', function () {   // 點擊展開／收合「喜歡的原因」
+      var open = card.classList.toggle('open');
+      card.setAttribute('aria-expanded', String(open));
+    });
+    return card;
+  }
+
+  // ========== G. 畫出五個區塊；沒有資料的區塊顯示提示 ==========
+  function buildSections(y) {
+    var root = $('sections');
+    root.textContent = '';
+    SECTIONS.forEach(function (sec) {
+      var items = (y.sections && y.sections[sec.key]) || [];
+      var box = el('section', 'section');
+      var h2 = el('h2', '', sec.icon + ' ' + sec.label);
+      h2.appendChild(el('span', 'count', items.length + ' 筆'));
+      box.appendChild(h2);
+      if (items.length === 0) {
+        box.appendChild(el('div', 'empty', '這一年還沒有記錄任何「' + sec.label + '」'));
+      } else {
+        var grid = el('div', 'grid');
+        items.forEach(function (it) { grid.appendChild(buildCard(it, sec)); });
+        box.appendChild(grid);
+      }
+      root.appendChild(box);
+    });
+  }
+
+  // ========== H. 畫出整個畫面（dir：-1 內容從左滑入，1 從右滑入，0 不做動畫） ==========
+  function render(dir) {
+    if (!years.length) return;
+    var y = years[idx];
+    $('year').textContent = y.year;
+    $('title').textContent = y.title || '';
+    $('summary').textContent = y.summary || '';
+    document.title = y.year + ' 年度品味膠囊';
+    buildBasin(y);
+    buildSections(y);
+
+    var dots = $('dots');
+    dots.textContent = '';
+    // 年份按鈕由新到舊排列（最新在最左邊、最舊在最右邊）
+    years.map(function (yy, i) { return i; }).reverse().forEach(function (i) {
+      var b = el('button', 'dot' + (i === idx ? ' active' : ''), String(years[i].year));
+      b.type = 'button';
+      b.addEventListener('click', function () { go(i - idx); });
+      dots.appendChild(b);
+    });
+    // 左邊箭頭＝較新的一年（已是最新就停用）；右邊箭頭＝較早的一年（已是最早就停用）
+    $('prev').disabled = idx === years.length - 1;
+    $('next').disabled = idx === 0;
+
+    stage.classList.remove('from-left', 'from-right');
+    if (dir) {
+      void stage.offsetWidth;   // 強制瀏覽器重算，才能重新播放動畫
+      stage.classList.add(dir < 0 ? 'from-left' : 'from-right');
+    }
+    try { history.replaceState(null, '', '#' + y.year); } catch (e) {}
+  }
+
+  // 切換年份：delta 是要移動幾年（-1 = 較早的一年，在右邊；+1 = 較新的一年，在左邊）
+  // 動畫方向：去較早的一年（右邊）→ 新內容從右邊滑入；去較新的一年（左邊）→ 從左邊滑入
+  function go(delta, anim) {
+    var n = idx + delta;
+    if (n < 0 || n >= years.length || n === idx) return;
+    idx = n;
+    render(anim === undefined ? (delta < 0 ? 1 : -1) : anim);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // 收到新資料：資料有變才重畫，而且停留在使用者正在看的那一年
+  function applyYears(list, src) {
+    var sig = src + '|' + JSON.stringify(list);
+    source = src;
+    if (sig === lastSig) return;
+    lastSig = sig;
+    var want = years.length ? years[idx].year : parseInt(location.hash.slice(1), 10);
+    years = list;
+    var at = years.findIndex(function (yy) { return yy.year === want; });
+    idx = at >= 0 ? at : years.length - 1;
+    render(0);
+  }
+
+  // ========== I. 同步：現在、每隔一段時間、按下「立即更新」時 ==========
+  function refresh() {
+    if (!SHEET_ON) { setStatus('static'); return Promise.resolve(); }
+    setStatus('loading');
+    return fetchSheet().then(function (sy) {
+      lastOk = nowText();
+      applyYears(mergeYears(sy), 'sheet');
+      setStatus('ok');
+    }).catch(function (e) {
+      if (!years.length) applyYears(sortYears(STATIC), 'static');
+      setStatus('error', e && e.message ? e.message : '未知錯誤');
+    });
+  }
+
+  // ========== J. 切換年份：按鈕、方向鍵、手機滑動 ==========
+  $('prev').addEventListener('click', function () { go(1); });    // 左箭頭：較新的一年
+  $('next').addEventListener('click', function () { go(-1); });   // 右箭頭：較早的一年
+  $('refreshBtn').addEventListener('click', function () { refresh(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') go(1);     // ← 較新
+    if (e.key === 'ArrowRight') go(-1);   // → 較早
+  });
+  var sx = 0, sy = 0;
+  document.addEventListener('touchstart', function (e) {
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var dx = e.changedTouches[0].clientX - sx;
+    var dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      // 左滑（dx < 0）→ 年份遞減（-1）；右滑 → 年份遞增（+1）。動畫方向跟手指方向一致
+      var d = dx < 0 ? -1 : 1;
+      go(d, -d);
+    }
+  }, { passive: true });
+
+  // ========== K. 開始 ==========
+  if (!STATIC.length && !SHEET_ON) {
+    $('title').textContent = '找不到資料，請確認 data.js、config.js 和 index.html 在同一個資料夾';
+    return;
+  }
+  if (STATIC.length) {   // 先用 data.js 快速顯示，試算表資料回來後再更新
+    years = sortYears(STATIC);
+    var h = years.findIndex(function (yy) { return '#' + yy.year === location.hash; });
+    idx = h >= 0 ? h : years.length - 1;
+    lastSig = 'static|' + JSON.stringify(years);
+    render(0);
+  } else {
+    $('title').textContent = '正在讀取你的試算表…';
+  }
+  refresh();
+  if (SHEET_ON) {
+    setInterval(function () { if (!document.hidden) refresh(); }, Math.max(15, CFG.refreshSeconds || 60) * 1000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  }
+})();
+</script>
+</body>
+</html>
