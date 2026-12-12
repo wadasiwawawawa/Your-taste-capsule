@@ -90,7 +90,20 @@
     object-fit: cover; border-radius: 50%; z-index: 1;
   }
   .basin-fallback.has-cover { width: min(78vw, 340px); height: min(78vw, 340px); cursor: zoom-in; }
-  .basin-fallback.has-cover::before { z-index: 2; opacity: 0.4; mix-blend-mode: screen; }
+  /* 圖上的旋轉光束：調得更明顯，看得出圓盤在轉 */
+  .basin-fallback.has-cover::before {
+    z-index: 2;
+    background: conic-gradient(from 0deg, transparent 0%, transparent 28%, rgba(255, 255, 255, 0.42) 42%, transparent 58%, transparent 78%, rgba(190, 205, 255, 0.34) 90%, transparent 100%);
+  }
+  /* 圓盤外圈會繞著轉的銀色光環 */
+  .basin-orb { position: relative; display: block; }
+  .basin-ring {
+    position: absolute; inset: -11px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(from 0deg, rgba(214, 222, 252, 0) 0deg, rgba(214, 222, 252, 0.95) 75deg, rgba(214, 222, 252, 0) 150deg, rgba(255, 213, 138, 0.75) 235deg, rgba(214, 222, 252, 0) 310deg, rgba(214, 222, 252, 0) 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    animation: spin 8s linear infinite;
+  }
   .basin-fallback.has-cover::after {   /* 邊緣的內陰影，讓圖看起來像沉在盆裡 */
     content: ""; position: absolute; inset: 0; border-radius: 50%; z-index: 3; pointer-events: none;
     box-shadow: inset 0 0 36px rgba(10, 15, 38, 0.55);
@@ -117,7 +130,6 @@
     animation: spin 9s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .basin-hint { text-align: center; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
 
   /* 資料來源與「立即更新」 */
   .status { text-align: center; font-size: 12px; color: var(--muted); display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
@@ -180,7 +192,7 @@
   @keyframes inRight { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: none; } }
   @keyframes inLeft  { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) {
-    .mist, .basin-fallback::before, .from-right, .from-left { animation: none; }
+    .mist, .basin-fallback::before, .basin-ring, .from-right, .from-left { animation: none; }
   }
   @media (max-width: 560px) {
     .arrow { width: 40px; height: 40px; font-size: 24px; }
@@ -209,7 +221,6 @@
   </section>
 
   <div class="basin-wrap" id="basinWrap"></div>
-  <p class="basin-hint">年份由左到右越來越早：左滑看更早的年份、右滑看較新的年份；也可以按方向鍵或點兩側箭頭；點一下儲思盆可看完整封面</p>
   <div class="status" id="status">
     <span id="statusText"></span>
     <button type="button" id="refreshBtn">↻ 立即更新</button>
@@ -221,7 +232,8 @@
 <footer>
   資料由 Google 表單全年收集並即時同步到這個頁面<br>
   年度標題、總結與封面圖提示詞由生成式 AI 於年末根據資料產生<br>
-  書籍、音樂與影視封面由公開資料庫自動比對（Google Books／Apple iTunes／TMDB），可能與實際不符<br>
+  各項目的封面圖片，由我在填寫表單時一同附上<br>
+  <span id="autoCredit" hidden>（未附圖片的書籍、音樂與影視，會由公開資料庫自動比對，可能與實際不符）<br></span>
   <span id="tmdbCredit" hidden>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
 </footer>
 
@@ -489,15 +501,17 @@
     if (item.cover) return Promise.resolve(toImageUrl(item.cover) || null);
     var finder = FINDERS[sec.key];
     if (CFG.autoCovers === false || !finder) return Promise.resolve(null);
+    // 只有真的用到「自動比對」的封面時，頁尾才會多出一行說明
+    function markAuto(p) { return p.then(function (u) { if (u) $('autoCredit').hidden = false; return u; }); }
     var key = sec.key + '|' + item.name;
     var c = cache[key];
-    if (c && (c.u || Date.now() - c.t < 864e5)) return Promise.resolve(c.u);  // 找到的永遠記住；沒找到的一天內不重查
-    if (pending[key]) return pending[key];
+    if (c && (c.u || Date.now() - c.t < 864e5)) return markAuto(Promise.resolve(c.u));  // 找到的永遠記住；沒找到的一天內不重查
+    if (pending[key]) return markAuto(pending[key]);
     pending[key] = finder(item.name).then(
       function (u) { delete pending[key]; cache[key] = { u: u || null, t: Date.now() }; saveCache(); return u || null; },
       function () { delete pending[key]; return null; }   // 網路出錯這次不記錄，下次再試
     );
-    return pending[key];
+    return markAuto(pending[key]);
   }
 
   function showCover(cover, url, name) {
@@ -513,8 +527,10 @@
   function buildBasin(y) {
     var wrap = $('basinWrap');
     wrap.textContent = '';
+    var orb = el('div', 'basin-orb');            // 外層容器：放圓盤，找到封面後再加上旋轉光環
     var circle = el('div', 'basin-fallback');   // 發光旋轉的儲思盆；找到封面圖後，圖會被裁成圓形放進盆裡
-    wrap.appendChild(circle);
+    orb.appendChild(circle);
+    wrap.appendChild(orb);
     // 要找哪些檔案：data.js 有指定 "image" 就用它；
     // 否則依序找「images 資料夾」和「與 index.html 同一層」的 年份.jpg／.png／.jpeg／.webp
     var guess = [];
@@ -532,6 +548,7 @@
         if (years[idx] === y && wrap.contains(circle)) {   // 只在還停留在這一年時才放進去
           circle.classList.add('has-cover');
           circle.appendChild(img);
+          orb.appendChild(el('div', 'basin-ring'));         // 繞著圓盤轉的光環
           circle.setAttribute('role', 'button');
           circle.tabIndex = 0;
           circle.setAttribute('aria-label', y.year + ' 年度封面，點一下看完整圖片');
